@@ -20,6 +20,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/personality.h>
+#ifdef __ANDROID__
+#include <sys/system_properties.h>
+#endif
 #include <sys/utsname.h>
 
 namespace android {
@@ -28,6 +31,17 @@ namespace bpf {
 #define KVER(a, b, c) (((a) << 24) + ((b) << 16) + (c))
 
 static inline unsigned uncachedKernelVersion() {
+#ifdef __ANDROID__
+    char kver_override[PROP_VALUE_MAX] = {};
+    if (__system_property_get("ro.bpf.kver_override", kver_override) > 0) {
+        unsigned override_major = 0;
+        unsigned override_minor = 0;
+        unsigned override_sub = 0;
+        if (sscanf(kver_override, "%u.%u.%u", &override_major, &override_minor, &override_sub) >= 2) {
+            return KVER(override_major, override_minor, override_sub);
+        }
+    }
+#endif
     struct utsname buf;
     if (uname(&buf)) abort();
 
